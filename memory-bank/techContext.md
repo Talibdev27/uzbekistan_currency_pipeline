@@ -3,7 +3,7 @@
 - Docker Compose v2, Docker 28+
 - PostgreSQL 16
 - Apache Airflow 2.10.4 (Python 3.12 image)
-- dbt-postgres 1.8.8
+- dbt-core 1.8.9 + dbt-postgres 1.8.2 (isolated venv at `/home/airflow/dbt-venv`, on PATH)
 - Python: requests, psycopg2
 - Host ports: Airflow 8080, Postgres 5433 (container still listens on 5432)
 - UI login: admin / admin (local only)
