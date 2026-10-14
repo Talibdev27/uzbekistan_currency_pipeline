@@ -1,0 +1,8 @@
+# Uzbekistan Currency Pipeline
+
+- Keep the stack Docker-first: Postgres warehouse, Airflow scheduler/webserver, dbt run from Airflow.
+- Landing data belongs in schema `raw`. dbt owns `staging` and `marts`.
+- Loads must stay idempotent: `ON CONFLICT (rate_date, currency_code) DO UPDATE`.
+- Do not add Celery/Redis unless the user asks. LocalExecutor is the intended local setup.
+- CBU source of truth: https://cbu.uz/en/arkhiv-kursov-valyut/json/
+- Prefer small, interview-ready patterns: retries, unique grain, positive-rate tests, timezone-aware schedule.

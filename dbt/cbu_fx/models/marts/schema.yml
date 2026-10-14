@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: dim_currency
+    description: One row per ISO currency published by CBU.
+    columns:
+      - name: currency_code
+        tests: [unique, not_null]
+
+  - name: fct_fx_daily
+    description: Daily FX fact. Grain is rate_date + currency_code.
+    columns:
+      - name: rate_date
+        tests: [not_null]
+      - name: currency_code
+        tests: [not_null]
+      - name: uzs_per_unit
+        tests: [not_null, positive_value]
+      - name: rate_uzs
+        tests: [not_null, positive_value]

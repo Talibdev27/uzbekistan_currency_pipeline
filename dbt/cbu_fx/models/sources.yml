@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: Landing zone for CBU API extracts. Loaded by Airflow, not dbt.
+    tables:
+      - name: cbu_fx_rates
+        description: Idempotent daily FX snapshot. Grain is one row per currency per published date.
+        columns:
+          - name: rate_date
+            tests: [not_null]
+          - name: currency_code
+            tests: [not_null]
+          - name: rate_uzs
+            tests: [not_null]

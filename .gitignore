@@ -1,0 +1,12 @@
+logs/
+plugins/
+.env
+__pycache__/
+*.pyc
+.dbt/
+target/
+dbt_packages/
+logs/
+.user.yml
+airflow.db
+.DS_Store

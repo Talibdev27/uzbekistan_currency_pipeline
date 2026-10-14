@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_cbu_rates
+    description: Typed and unit-normalized CBU rates. `uzs_per_unit` is UZS for 1 foreign unit.
+    columns:
+      - name: currency_code
+        tests: [not_null]
+      - name: rate_date
+        tests: [not_null]
+      - name: rate_uzs
+        tests: [not_null, positive_value]
+      - name: uzs_per_unit
+        tests: [not_null, positive_value]
