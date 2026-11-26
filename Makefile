@@ -1,10 +1,9 @@
 .PHONY: env up down logs trigger psql status
 
 env:
-	@id -u > /dev/null
-	@printf "AIRFLOW_UID=%s\nAIRFLOW_WWW_USER_USERNAME=admin\nAIRFLOW_WWW_USER_PASSWORD=admin\nWAREHOUSE_PORT=5433\nAIRFLOW_PORT=8080\n" "$$(id -u)" > .env
+	@printf "AIRFLOW_UID=%s\nAIRFLOW_WWW_USER_USERNAME=admin\nAIRFLOW_WWW_USER_PASSWORD=admin\nWAREHOUSE_PORT=5433\nAIRFLOW_PORT=8080\n" "50000" > .env
 	@mkdir -p logs plugins
-	@echo "Wrote .env with AIRFLOW_UID=$$(id -u)"
+	@echo "Wrote .env with AIRFLOW_UID=50000"
 
 up: env
 	docker compose up --build -d

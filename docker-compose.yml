@@ -1,4 +1,5 @@
 x-airflow-common: &airflow-common
+  image: cbu-airflow:latest
   build:
     context: .
     dockerfile: Dockerfile
@@ -60,6 +61,7 @@ services:
     command:
       - -c
       - |
+        set -e
         mkdir -p /opt/airflow/logs /opt/airflow/dags /opt/airflow/plugins
         airflow db migrate
         airflow users create \
