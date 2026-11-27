@@ -4,6 +4,20 @@ Daily FX pipeline: **CBU public API → PostgreSQL → dbt → Airflow**, all in
 
 This is a small version of a bank DWH flow: data arrives, is stored reliably, is cleaned, is tested, and runs on a schedule.
 
+## Status: working end to end
+
+Verified on 2026-11-26: all three tasks (`extract_and_load` → `dbt_run` → `dbt_test`) succeed in about 40 seconds and load 74 currencies.
+
+![Airflow DAG run with all tasks green](docs/airflow-dag-run.png)
+
+| Currency | Rate (UZS) | Date |
+| --- | --- | --- |
+| USD | 11,987.89 | 2026-11-26 |
+| EUR | 13,114.75 | 2026-11-26 |
+| RUB | 145.41 | 2026-11-26 |
+
+The DAG ran twice for the same day (one scheduled run on startup, one manual trigger), and the warehouse still holds exactly 74 rows for 2026-11-26. The upsert is idempotent in practice, not just on paper.
+
 ## Stack
 
 | Layer | Tool | Role |
@@ -65,6 +79,19 @@ Duplicates are blocked at load time with `ON CONFLICT (rate_date, currency_code)
 - **Failures:** extract has 3 retries with exponential backoff and a 5-minute timeout. An empty or non-JSON CBU response fails the task instead of writing junk.
 - **Duplicates:** warehouse primary key plus upsert. dbt also asserts grain uniqueness on `fct_fx_daily`.
 - **Data quality:** not-null tests, custom `positive_value` tests (rate > 0), and a singular uniqueness test. `dbt test` is a hard gate after `dbt run`.
+
+## Problems found on the first real run
+
+The first version of this project had never been run end to end. Running it exposed four bugs:
+
+| Problem | Symptom | Fix |
+| --- | --- | --- |
+| Wrong package version | `pip` failed: `dbt-postgres==1.8.8` does not exist (1.8.8 is a **dbt-core** version) | Pinned `dbt-core==1.8.9` and `dbt-postgres==1.8.2`. Pinning dbt-core matters: unpinned, pip picked a dbt 2.0 pre-release. |
+| Unneeded system packages | Build hung on `apt-get update` waiting for a slow mirror | Removed the `gcc` / `libpq-dev` step. `psycopg2-binary` ships prebuilt, so nothing needs compiling. Smaller image, faster build. |
+| Same image built three times | Three parallel builds stuck at `0 / 0` progress | Added `image: cbu-airflow:latest` to the shared Airflow config, so it is built once and reused by init, webserver and scheduler. |
+| Container user had no name | `airflow-init` crashed with `getpwuid(): uid not found: 501`, yet reported success | Run Airflow as its built-in UID `50000`, and added `set -e` to the init script so a failing step now fails the container. |
+
+Lesson: code that has never run is not finished. And a setup script without `set -e` can hide a crash behind a green status.
 
 ## CBU API
 
