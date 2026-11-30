@@ -33,10 +33,10 @@ def warehouse_dsn() -> str:
 def fetch_rates(rate_date: date) -> list[dict[str, Any]]:
     """Pull one day's published CBU rates.
 
-    Dated URL:  {base}/all/dd.mm.yyyy/
+    Dated URL:  {base}/all/yyyy-mm-dd/  (dd.mm.yyyy is silently ignored by CBU)
     Fallback:   {base}/  (latest published snapshot)
     """
-    dated_url = f"{CBU_API_BASE}/all/{rate_date.strftime('%d.%m.%Y')}/"
+    dated_url = f"{CBU_API_BASE}/all/{rate_date.isoformat()}/"
     response = requests.get(dated_url, timeout=REQUEST_TIMEOUT)
     if response.status_code == 200 and response.text.strip().startswith("["):
         payload = response.json()
