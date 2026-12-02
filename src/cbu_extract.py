@@ -30,11 +30,14 @@ def warehouse_dsn() -> str:
     )
 
 
-def fetch_rates(rate_date: date) -> list[dict[str, Any]]:
+def fetch_rates(rate_date: date, strict: bool = False) -> list[dict[str, Any]]:
     """Pull one day's published CBU rates.
 
     Dated URL:  {base}/all/yyyy-mm-dd/  (dd.mm.yyyy is silently ignored by CBU)
     Fallback:   {base}/  (latest published snapshot)
+
+    strict=True skips the fallback and returns [] instead, so a historical
+    backfill never loads today's rates under an old date.
     """
     dated_url = f"{CBU_API_BASE}/all/{rate_date.isoformat()}/"
     response = requests.get(dated_url, timeout=REQUEST_TIMEOUT)
@@ -43,6 +46,10 @@ def fetch_rates(rate_date: date) -> list[dict[str, Any]]:
         if payload:
             logger.info("Fetched %s rows from %s", len(payload), dated_url)
             return payload
+
+    if strict:
+        logger.warning("No data for %s (strict mode, no fallback)", dated_url)
+        return []
 
     latest_url = f"{CBU_API_BASE}/"
     response = requests.get(latest_url, timeout=REQUEST_TIMEOUT)
