@@ -1,6 +1,9 @@
 """Backfill historical CBU FX rates, one day at a time.
 
-Step 4b: call the CBU API for each day and print the USD rate (no DB load yet).
+Step 4c: fetch each day's rates and upsert them into raw.cbu_fx_rates.
+
+Run from the host machine:
+    WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433 python3 src/backfill.py
 """
 
 from datetime import date, timedelta
@@ -14,8 +17,11 @@ end = date(2024, 1, 10)
 day = start
 while day <= end:
     payload = cbu_extract.fetch_rates(day, strict=True)
-    usd = [row for row in payload if row["Ccy"] == "USD"]
-    if usd:
-        print(day, "->", usd[0]["Date"], usd[0]["Rate"])
+    if payload:
+        rows = cbu_extract.normalize_rows(payload)
+        saved = cbu_extract.load_rates(rows)
+        print(day, "-> saved", saved, "rows")
+    else:
+        print(day, "-> no data")
     time.sleep(0.5)
     day = day + timedelta(days=1)
