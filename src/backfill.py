@@ -1,18 +1,24 @@
 """Backfill historical CBU FX rates, one day at a time.
 
-Step 4d: one bad day no longer stops the run; a summary prints at the end.
+One bad day does not stop the run; a summary prints at the end.
 
 Run from the host machine:
-    WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433 python3 src/backfill.py
+    WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433 \
+        python3 src/backfill.py --start 2024-02-01 --end 2024-02-05
 """
 
 from datetime import date, timedelta
+import argparse
 import time
 
 import cbu_extract
 
-start = date(2024, 1, 1)
-end = date(2024, 1, 10)
+parser = argparse.ArgumentParser(description="Backfill CBU FX rates into Postgres")
+parser.add_argument("--start", required=True, help="first day, YYYY-MM-DD")
+parser.add_argument("--end", required=True, help="last day, YYYY-MM-DD")
+args = parser.parse_args()
+start = date.fromisoformat(args.start)
+end = date.fromisoformat(args.end)
 
 saved_days = 0
 empty_days = 0
