@@ -46,3 +46,24 @@ order by yr, weekday;
 select rate_date, currency_code, rate_uzs
 from raw.cbu_fx_rates
 where rate_uzs <= 0;
+
+-- 5. Biggest day-to-day USD moves (in %). Big jumps are either real events
+--    (like the 2017-09-05 devaluation) or bad data worth a closer look.
+--    days_gap > 4 means the jump crosses a hole in our data, not one real day.
+with usd as (
+    select rate_date,
+           rate_uzs,
+           lag(rate_uzs) over (order by rate_date) as prev_rate,  -- previous published day
+           lag(rate_date) over (order by rate_date) as prev_date
+    from raw.cbu_fx_rates
+    where currency_code = 'USD'
+)
+select rate_date,
+       rate_date - prev_date as days_gap,
+       prev_rate,
+       rate_uzs,
+       round(100 * (rate_uzs - prev_rate) / prev_rate, 2) as pct_change
+from usd
+where prev_rate is not null
+order by abs(rate_uzs - prev_rate) / prev_rate desc
+limit 10;
