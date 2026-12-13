@@ -31,13 +31,13 @@ while day <= end:
         if payload:
             rows = cbu_extract.normalize_rows(payload)
             saved = cbu_extract.load_rates(rows)
-            print(day, "-> saved", saved, "rows")
+            print(day, "-> saved", saved, "rows", flush=True)
             saved_days += 1
         else:
-            print(day, "-> no data")
+            print(day, "-> no data", flush=True)
             empty_days += 1
     except Exception as err:
-        print(day, "-> FAILED:", err)
+        print(day, "-> FAILED:", err, flush=True)
         failed_days.append(day)
     time.sleep(0.5)
     day = day + timedelta(days=1)
