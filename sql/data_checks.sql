@@ -90,3 +90,20 @@ select max(rate_date)                as newest_usd_day,
        current_date - max(rate_date) as days_old
 from raw.cbu_fx_rates
 where currency_code = 'USD';
+
+-- 8. Weekday pattern per month (last 12 months): USD rows on each weekday.
+--    Normally Mon-Fri have rows and Sat/Sun are ~0. If the pattern shifts
+--    (e.g. Sat filled, Mon empty), the bank changed how it dates its rates.
+select to_char(rate_date, 'YYYY-MM')                     as month,
+       count(*) filter (where extract(isodow from rate_date) = 1) as mon,
+       count(*) filter (where extract(isodow from rate_date) = 2) as tue,
+       count(*) filter (where extract(isodow from rate_date) = 3) as wed,
+       count(*) filter (where extract(isodow from rate_date) = 4) as thu,
+       count(*) filter (where extract(isodow from rate_date) = 5) as fri,
+       count(*) filter (where extract(isodow from rate_date) = 6) as sat,
+       count(*) filter (where extract(isodow from rate_date) = 7) as sun
+from raw.cbu_fx_rates
+where currency_code = 'USD'
+  and rate_date > current_date - interval '12 months'
+group by month
+order by month;
