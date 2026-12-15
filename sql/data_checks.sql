@@ -67,3 +67,26 @@ from usd
 where prev_rate is not null
 order by abs(rate_uzs - prev_rate) / prev_rate desc
 limit 10;
+
+-- 6. Holes: USD rates more than 4 days apart. A normal weekend or holiday
+--    gives a gap of 1-4 days; anything longer is either a range we never
+--    loaded or a period when the bank published less often (early 2021: weekly).
+with usd as (
+    select rate_date,
+           lag(rate_date) over (order by rate_date) as prev_date  -- previous USD day we have
+    from raw.cbu_fx_rates
+    where currency_code = 'USD'
+)
+select prev_date,
+       rate_date,
+       rate_date - prev_date as days_gap
+from usd
+where rate_date - prev_date > 4
+order by prev_date;
+
+-- 7. Freshness: how old is the newest USD rate? More than 4 days old
+--    means the daily DAG (or a backfill) is behind.
+select max(rate_date)                as newest_usd_day,
+       current_date - max(rate_date) as days_old
+from raw.cbu_fx_rates
+where currency_code = 'USD';
