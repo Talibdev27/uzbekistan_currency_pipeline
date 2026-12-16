@@ -107,3 +107,19 @@ where currency_code = 'USD'
   and rate_date > current_date - interval '12 months'
 group by month
 order by month;
+
+-- 9. USD per year: how many days, the lowest/highest rate, and how much the
+--    som lost (or gained) against USD from the first to the last day of the year.
+--    A year with few days = not fully loaded yet; a huge pct = a big event.
+select extract(year from rate_date)::int                        as year,
+       count(*)                                                 as usd_days,
+       min(rate_uzs)                                            as lowest,
+       max(rate_uzs)                                            as highest,
+       (array_agg(rate_uzs order by rate_date))[1]              as first_rate,
+       (array_agg(rate_uzs order by rate_date desc))[1]         as last_rate,
+       round(100 * ((array_agg(rate_uzs order by rate_date desc))[1]
+                  / (array_agg(rate_uzs order by rate_date))[1] - 1), 2) as year_pct
+from raw.cbu_fx_rates
+where currency_code = 'USD'
+group by year
+order by year;
