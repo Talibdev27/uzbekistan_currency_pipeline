@@ -18,3 +18,20 @@ models:
         tests: [not_null, positive_value]
       - name: rate_uzs
         tests: [not_null, positive_value]
+
+  - name: fct_fx_calendar_daily
+    description: >
+      One row per currency per calendar day. Days without a published rate
+      (weekends, holidays, the weekly era before 2021-02-17) carry the last
+      published rate forward. Grain is currency_code + calendar_date.
+    columns:
+      - name: calendar_date
+        tests: [not_null]
+      - name: currency_code
+        tests: [not_null]
+      - name: uzs_per_unit
+        tests: [not_null, positive_value]
+      - name: is_published
+        tests: [not_null]
+      - name: days_since_published
+        tests: [not_null]
