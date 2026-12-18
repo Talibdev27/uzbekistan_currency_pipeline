@@ -35,3 +35,29 @@ models:
         tests: [not_null]
       - name: days_since_published
         tests: [not_null]
+
+  - name: fct_fx_features
+    description: >
+      ML feature table built on fct_fx_calendar_daily (one row = one day).
+      Lags (1/7/30 days), percent changes, 7- and 30-day rolling mean/std,
+      day of week and month. Only past and current values are used.
+      Filter on has_full_history to drop the first 30 days of each currency.
+    columns:
+      - name: calendar_date
+        tests: [not_null]
+      - name: currency_code
+        tests: [not_null]
+      - name: uzs_per_unit
+        tests: [not_null, positive_value]
+      - name: rolling_mean_7d
+        tests: [not_null, positive_value]
+      - name: day_of_week
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7]
+              quote: false
+      - name: month
+        tests: [not_null]
+      - name: has_full_history
+        tests: [not_null]
