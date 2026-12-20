@@ -10,3 +10,7 @@ logs/
 .user.yml
 airflow.db
 .DS_Store
+
+# MLflow runs (local experiment tracking, not source code)
+mlruns/
+mlflow.db

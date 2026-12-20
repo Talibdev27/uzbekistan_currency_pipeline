@@ -1,0 +1,7 @@
+# Extra packages for the modelling code in src/ (run on the host, not in the Airflow image).
+# Install: python3 -m pip install --user -r requirements-ml.txt
+pandas
+numpy
+psycopg2-binary
+mlflow-skinny==3.1.4
+statsmodels==0.14.6

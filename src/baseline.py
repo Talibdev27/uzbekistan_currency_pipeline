@@ -6,6 +6,7 @@ Run from the host machine:
     WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433 python3 src/baseline.py
 """
 
+import mlflow
 import numpy as np
 import pandas as pd
 import psycopg2
@@ -14,6 +15,7 @@ from cbu_extract import warehouse_dsn
 
 DAILY_ERA_START = "2021-02-17"   # before this the CBU published weekly (see EDA notebook 1)
 TEST_START = "2026-01-01"        # train on everything before, test on everything from here
+EXPERIMENT = "fx-forecast"       # one MLflow experiment for ALL models, so they are easy to compare
 
 
 def load_rates(currency):
@@ -57,6 +59,18 @@ def evaluate(currency):
     return pd.DataFrame({name: metrics(test, f[test.index]) for name, f in forecasts.items()}).T
 
 
+def log_to_mlflow(currency, results):
+    """One MLflow run per (currency, model): what we tried (params) and how good it was (metrics)."""
+    for model_name, row in results.iterrows():
+        with mlflow.start_run(run_name=f"{currency} | {model_name}"):
+            mlflow.log_params({"currency": currency, "model": model_name,
+                               "family": "baseline", "test_start": TEST_START})
+            mlflow.log_metrics({"mae": row["MAE"], "rmse": row["RMSE"], "mape_pct": row["MAPE_%"]})
+
+
 if __name__ == "__main__":
+    mlflow.set_experiment(EXPERIMENT)       # created on first use; runs are saved in ./mlruns
     for ccy in ["USD", "EUR", "RUB"]:
-        print(evaluate(ccy).round(3), "\n")
+        results = evaluate(ccy)
+        print(results.round(3), "\n")
+        log_to_mlflow(ccy, results)
