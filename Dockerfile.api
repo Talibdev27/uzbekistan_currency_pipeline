@@ -1,0 +1,11 @@
+# Separate image for the forecast API: no Airflow, no dbt.
+FROM python:3.11-slim
+
+WORKDIR /app
+COPY requirements-api.txt .
+# The cache mount keeps finished downloads between builds (outside the image), so a retry on a slow network resumes.
+RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 60 --retries 10 -r requirements-api.txt
+COPY src/cbu_extract.py src/forecast_job.py src/api.py ./
+
+USER nobody
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
