@@ -1,0 +1,11 @@
+# Separate image for the dashboard: it asks the API for forecasts, so it needs no statsmodels.
+FROM python:3.11-slim
+
+WORKDIR /app
+COPY requirements-dashboard.txt .
+RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 60 --retries 10 -r requirements-dashboard.txt
+COPY src/cbu_extract.py src/dashboard.py ./
+
+USER nobody
+ENV HOME=/tmp
+CMD ["streamlit", "run", "dashboard.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false", "--theme.base=light"]

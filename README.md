@@ -69,6 +69,16 @@ curl "http://localhost:8000/forecast?currency=USD&days=7"
 
 Returns the next `days` published rates (1 to 30) with a 95% range, from the ARIMA model that Airflow retrains weekly. Only USD has a trained model so far; other currencies return 404. Dates are estimated from the weekdays the bank published on recently. Interactive docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
+## Dashboard
+
+```bash
+docker compose up -d --build api dashboard
+```
+
+Open [http://localhost:8501](http://localhost:8501). It shows the USD history from Postgres and asks the API above for the forecast. If the API is down, the history still works.
+
+![Dashboard with USD history and forecast](docs/images/dashboard.png)
+
 ## Data model
 
 ```
