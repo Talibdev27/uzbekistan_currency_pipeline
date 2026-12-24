@@ -115,6 +115,8 @@ Lesson: code that has never run is not finished. And a setup script without `set
 ## CBU API
 
 - Latest: `https://cbu.uz/en/arkhiv-kursov-valyut/json/`
-- One day: `https://cbu.uz/en/arkhiv-kursov-valyut/json/all/dd.mm.yyyy/`
+- One day: `https://cbu.uz/en/arkhiv-kursov-valyut/json/all/YYYY-MM-DD/`
+
+The date format matters: `dd.mm.yyyy` is silently ignored and the API answers with the latest rates instead of an error.
 
 `Rate` is UZS for `Nominal` units of the foreign currency (JPY/IDR sometimes use 10). The mart exposes both published `rate_uzs` and `uzs_per_unit`.
