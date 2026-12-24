@@ -1,8 +1,57 @@
 # Uzbekistan Currency Pipeline
 
-Daily FX pipeline: **CBU public API → PostgreSQL → dbt → Airflow**, all in Docker.
+Daily FX pipeline with a forecast on top: **CBU public API → PostgreSQL → dbt → ARIMA → FastAPI + Streamlit**, scheduled by Airflow, all in Docker.
 
-This is a small version of a bank DWH flow: data arrives, is stored reliably, is cleaned, is tested, and runs on a schedule.
+This is a small version of a bank DWH flow: data arrives, is stored reliably, is cleaned, is tested, and runs on a schedule. A model then forecasts the next USD rates.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    cbu["CBU API"] --> load["Load + dbt<br/>daily 16:00"]
+    load --> marts[("raw, staging,<br/>marts")]
+    marts --> retrain["Retrain ARIMA<br/>Monday 15:00"]
+    retrain --> models[("ml.arima_models")]
+    marts --> predict["Predict<br/>daily 16:30"]
+    models --> predict
+    predict --> forecasts[("ml.fx_forecasts")]
+    marts --> api["FastAPI<br/>/forecast"]
+    models --> api
+    api --> dash["Streamlit<br/>dashboard"]
+    marts -->|history| dash
+
+    classDef job fill:#ffe0b2,stroke:#e65100,color:#000
+    classDef store fill:#bbdefb,stroke:#0d47a1,color:#000
+    class load,retrain,predict job
+    class marts,models,forecasts store
+```
+
+Orange = Airflow jobs (Tashkent time). Blue = PostgreSQL schemas and tables. The API calculates its forecast on request from the newest saved model; `ml.fx_forecasts` keeps a daily record of past forecasts.
+
+## Model results
+
+Task: forecast the **next published USD rate**. Models were trained on 2021-02-17 to 2025-12-30 and tested on the 243 rates published from 2026-01-05 to 2026-12-23. The split is by time, never shuffled, and every forecast uses only rates published before the day it predicts.
+
+| Model | MAE (UZS) | RMSE (UZS) | MAPE | MAE vs naive |
+| --- | --- | --- | --- | --- |
+| **ARIMA(2,1,2)** | **25.8** | **31.3** | **0.214%** | **-12.9%** |
+| XGBoost on dbt lag features | 26.7 | 33.4 | 0.222% | -9.8% |
+| Naive (next rate = last rate) | 29.6 | 35.5 | 0.246% | baseline |
+| Drift (last rate + last change) | 30.5 | 40.3 | 0.253% | +2.9% |
+| Mean of the last 7 rates | 46.2 | 58.1 | 0.384% | +56.1% |
+
+- ARIMA(2,1,2) was chosen by the lowest AIC on the training data, not by its test score. It is the model that Airflow retrains and the API serves.
+- The gain is real but small: about 4 UZS on a rate near 12,000. This is one test year, and a calm one.
+- The 95% range is too narrow: 22 of 243 real rates (9.1%) fell outside it, where about 5% is expected.
+- These scores are for one step ahead only. Longer forecasts from the API have not been scored.
+
+Reproduce (the test period grows as new rates arrive, so the numbers move slightly). Set `WAREHOUSE_PORT` to the port in your `.env`:
+
+```bash
+pip install -r requirements-ml.txt
+export WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433
+python3 src/baseline.py && python3 src/arima_model.py && python3 src/xgb_model.py && python3 src/anomaly.py
+```
 
 ## Status: working end to end
 
@@ -86,8 +135,10 @@ raw.cbu_fx_rates          # landing, PK (rate_date, currency_code)
         │
 staging.stg_cbu_rates     # typed, uzs_per_unit = rate / nominal
         │
-   ┌────┴────┐
-dim_currency  fct_fx_daily
+   ┌────┴────────┬──────────────────┐
+dim_currency  fct_fx_daily  fct_fx_calendar_daily   # one row per calendar day, gaps forward-filled
+                                    │
+                             fct_fx_features         # lags, rolling mean/std, % change
 ```
 
 Duplicates are blocked at load time with `ON CONFLICT (rate_date, currency_code) DO UPDATE`. Re-running the DAG for the same day overwrites the snapshot instead of inserting a second copy.
