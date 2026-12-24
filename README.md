@@ -55,17 +55,26 @@ python3 src/baseline.py && python3 src/arima_model.py && python3 src/xgb_model.p
 
 ## Status: working end to end
 
-Verified on 2026-11-26: all three tasks (`extract_and_load` → `dbt_run` → `dbt_test`) succeed in about 40 seconds and load 74 currencies.
+Checked on 2026-12-24. That day's scheduled runs finished without retries:
 
-![Airflow DAG run with all tasks green](docs/airflow-dag-run.png)
+| Time (Tashkent) | Airflow DAG | Result |
+| --- | --- | --- |
+| 16:00 | `cbu_currency_pipeline` | 74 currencies loaded, dbt models rebuilt and tested, in 10 seconds |
+| 16:30 | `fx_predict_daily` | next USD forecast saved, in 2 seconds |
+
+`fx_retrain_weekly` last ran on Monday 2026-12-21. All 36 dbt tests pass, and the API and dashboard are up.
 
 | Currency | Rate (UZS) | Date |
 | --- | --- | --- |
-| USD | 11,987.89 | 2026-11-26 |
-| EUR | 13,114.75 | 2026-11-26 |
-| RUB | 145.41 | 2026-11-26 |
+| USD | 12,064.88 | 2026-12-24 |
+| EUR | 12,886.50 | 2026-12-24 |
+| RUB | 145.87 | 2026-12-24 |
 
-The DAG ran twice for the same day (one scheduled run on startup, one manual trigger), and the warehouse still holds exactly 74 rows for 2026-11-26. The upsert is idempotent in practice, not just on paper.
+The warehouse holds 120,701 rates from 2016-12-27 to 2026-12-24. Loading the same day again updates its rows instead of adding copies.
+
+The main DAG in the Airflow UI (screenshot from the first full run, 2026-11-26):
+
+![Airflow DAG run with all tasks green](docs/airflow-dag-run.png)
 
 ## Stack
 
@@ -74,8 +83,11 @@ The DAG ran twice for the same day (one scheduled run on startup, one manual tri
 | Extract | CBU JSON API | Official UZS rates |
 | Load | Python + Postgres | Idempotent upsert into `raw` |
 | Transform | dbt | Staging + marts + tests |
-| Orchestrate | Airflow 2.10 | Daily schedule, retries, DAG order |
-| Runtime | Docker Compose | Postgres + webserver + scheduler |
+| Orchestrate | Airflow 2.10 | Daily load and forecast, weekly retrain, retries |
+| Model | statsmodels (ARIMA), XGBoost | Forecast the next USD rate |
+| Track | MLflow | Compare model experiments |
+| Serve | FastAPI + Streamlit | Forecast API and dashboard |
+| Runtime | Docker Compose | Postgres, Airflow, API and dashboard |
 
 ## Quick start
 
@@ -162,6 +174,17 @@ The first version of this project had never been run end to end. Running it expo
 | Container user had no name | `airflow-init` crashed with `getpwuid(): uid not found: 501`, yet reported success | Run Airflow as its built-in UID `50000`, and added `set -e` to the init script so a failing step now fails the container. |
 
 Lesson: code that has never run is not finished. And a setup script without `set -e` can hide a crash behind a green status.
+
+## What I learned
+
+- **Look at the data before modelling.** The bank published USD rates weekly before 2021-02-17 and daily after. "Change since the last row" meant a week in one part and a day in the other, so the models train only on the daily part.
+- **A wrong answer without an error is worse than a crash.** With the wrong date format, the CBU API returns today's rate and no error. So the pipeline stores the date written inside the response, not the date it asked for.
+- **Always compare with a simple baseline.** An error of 25.8 UZS means little alone. Next to "tomorrow = today" (29.6), it shows that ARIMA helps, but only a little.
+- **A more complex model is not always better.** ARIMA, with 5 learned numbers, scored slightly better than an untuned XGBoost with 300 trees.
+- **Test the uncertainty too.** The "95%" range missed 9.1% of real rates. Without checking, I would have trusted it too much.
+- **Pin versions and test in the real container.** The API worked on my Mac and crashed in Docker, because `pip` had installed a newer `pandas`. The dashboard had the same kind of problem with `pyarrow`, while Docker called it "healthy".
+
+What I would improve next: score the 7-day forecasts, widen the 95% range, add a holiday calendar, and train models for EUR and RUB.
 
 ## CBU API
 
